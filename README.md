@@ -65,10 +65,12 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8765
    python -m stackchan_gateway.xiaozhi_bridge
    ```
 
-4. 桥接日志出现 `Connected; advertising configured StackChan tools` 后，唤醒机器人并说“帮我掷一个骰子”。以设备实际回复和桥接工具调用日志为准，单有心跳只能确认云端桥接在线。
+4. 在控制台「小智连接」查看桥接状态、最近心跳和已响应的工具列表数量。再唤醒机器人并说“帮我掷一个骰子”，用设备实际回复和调用记录确认语音链路。
 5. 在控制面板按需打开 Mac 操作开关，例如 `computer_butler_open_app`。如果手动运行桥接，修改开关后需停止并重新启动桥接，以更新工具清单。
 
 桥接由 Mac 主动连接小智服务，普通 MCP 接入可保留 Gateway 的本机监听地址。仓库不安装后台服务。需要开机登录后运行时，可另行配置用户级 macOS LaunchAgent。程序工作目录应指向 `gateway/`，可使用 LaunchAgent 标签 `com.stackchan.gateway` 与 `com.stackchan.xiaozhi-bridge`，其中后者是控制面板尝试重新加载的标签。
+
+通过 Gateway Token 可读取连接诊断。当连接中断时，面板显示故障类别和预计重试时间。超过 50 秒未收到状态更新时，面板显示状态过期。「已响应的工具列表」表示桥接向小智发出了该次列表响应。心跳和列表响应都无法确认实体设备是否在线。
 
 ## 模型配置
 
@@ -132,6 +134,7 @@ FastAPI 的交互文档位于本机 `/docs`。受保护接口使用 `Authorizati
 | `GET /v1/tool-policy` 与 `PUT /v1/tool-policy` | 查看和保存授权。写入时尝试重启已配置的桥接 LaunchAgent。 |
 | `GET /v1/app-allowlist` 与 `PUT /v1/app-allowlist` | 查看和保存允许启动的应用。 |
 | `GET /v1/tool-activity` | 读取最近的工具调用元数据。 |
+| `GET /v1/bridge-status` | 查看小智桥接状态、最近 WebSocket 心跳、工具列表计数和重试时间。 |
 | `GET /v1/timers` 与 `DELETE /v1/timers/{timer_id}` | 列出和取消计时。 |
 | `GET /v1/memory` 与 `DELETE /v1/memory/{session_id}` | 查看和清除会话记忆。 |
 | `GET /v1/model-qa`、`PUT /v1/model-qa/{provider}`、`POST /v1/model-qa/{provider}/test` | 管理服务商配置，使用已保存配置试问。 |

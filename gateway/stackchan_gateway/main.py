@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import effects, memory, model_qa, play, tool_access, tools
+from . import bridge_status, effects, memory, model_qa, play, tool_access, tools
 from .config import API_KEY_ENV, load_settings, save_autonomous_tool_policy
 from .models import (
     ChatRequest,
@@ -59,6 +59,11 @@ def require_configured_token(authorization: Annotated[str | None, Header()] = No
     if not load_settings().gateway_token:
         raise HTTPException(status_code=403, detail="请先配置 Gateway Token。")
     require_gateway_token(authorization)
+
+
+@app.get("/v1/bridge-status", dependencies=[Depends(require_configured_token)])
+def get_bridge_status() -> dict[str, Any]:
+    return bridge_status.read(configured=bool(os.getenv("XIAOZHI_MCP_ENDPOINT", "").strip()))
 
 
 class AppRule(BaseModel):
