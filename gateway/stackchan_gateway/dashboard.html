@@ -132,6 +132,7 @@
     <a class="brand" href="#overview"><span class="mark" aria-hidden="true">SC</span> StackChan</a>
     <nav aria-label="控制台导航">
       <a href="#overview">总览</a>
+      <a href="#bridge-panel">小智连接</a>
       <a href="#chat-panel">对话测试</a>
       <a href="#model-qa">多模型问答</a>
       <a href="#tool-panel">工具授权</a>
@@ -161,6 +162,19 @@
           <input id="token" type="password" autocomplete="off" aria-label="Gateway Token" placeholder="Gateway Token">
           <button id="save-token">应用 Token</button>
         </div>
+      </section>
+      <section id="bridge-panel" class="card wide">
+        <div class="settings-row">
+          <h2>小智连接</h2>
+          <button id="bridge-refresh">刷新状态</button>
+        </div>
+        <p class="muted">这里显示 Mac 到小智服务的连接。设备是否在线仍需在 StackChan 上确认。</p>
+        <div class="metrics">
+          <div class="metric"><span>桥接状态</span><strong id="bridge-state">—</strong></div>
+          <div class="metric"><span>最近心跳</span><strong id="bridge-pong">—</strong></div>
+          <div class="metric"><span>已响应的工具列表</span><strong id="bridge-tools">—</strong></div>
+        </div>
+        <p id="bridge-help" class="muted status-line" role="status">输入 Gateway Token 后查看连接。</p>
       </section>
       <section id="chat-panel" class="card">
         <h2>对话测试</h2>
@@ -268,6 +282,49 @@ async function loadStatus() {
     indicator.textContent = "网关不可用";
   }
 }
+
+async function loadBridgeStatus() {
+  const state = document.getElementById("bridge-state");
+  const pong = document.getElementById("bridge-pong");
+  const tools = document.getElementById("bridge-tools");
+  const help = document.getElementById("bridge-help");
+  const button = document.getElementById("bridge-refresh");
+  const when = seconds => seconds == null ? "—" : new Date(seconds * 1000).toLocaleTimeString();
+  button.disabled = true;
+  try {
+    const bridge = await fetchJson("/v1/bridge-status");
+    const labels = {
+      unconfigured: "未配置", unknown: "暂无状态", stale: "状态过期",
+      connecting: "连接中", connected: "已连接", retrying: "正在重连", stopped: "已停止",
+    };
+    const reasons = {
+      timeout: "连接或心跳超时", network: "网络连接失败", rejected: "连接握手被拒绝",
+      disconnected: "连接已断开", bridge_error: "桥接进程出错",
+    };
+    const hints = {
+      unconfigured: "请在本机配置小智 MCP 接入点。",
+      unknown: "请启动新版小智桥接后刷新。",
+      stale: "未收到新的桥接状态，请检查进程与网络。",
+      connecting: "正在建立 WebSocket 连接。",
+      connected: bridge.tool_count == null
+        ? "已建立 WebSocket，等待小智请求工具列表。"
+        : "最近一次工具列表响应已发出 · " + when(bridge.tools_synced_at),
+      retrying: (reasons[bridge.reason] || "连接中断") + " · 预计重试 " + when(bridge.retry_at),
+      stopped: "桥接进程已停止，可重新启动。",
+    };
+    state.textContent = labels[bridge.state] || "未知";
+    pong.textContent = when(bridge.last_pong_at);
+    tools.textContent = bridge.tool_count == null ? "—" : bridge.tool_count + " 项";
+    help.textContent = hints[bridge.state] || "";
+  } catch {
+    [state, pong, tools].forEach(item => { item.textContent = "—"; });
+    help.textContent = token ? "无法读取连接状态，请检查 Token。" : "输入 Gateway Token 后查看连接。";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById("bridge-refresh").onclick = loadBridgeStatus;
 
 function setPolicyBusy(busy) {
   policyBusy = busy;
@@ -633,7 +690,7 @@ document.getElementById("save-token").onclick = () => {
   if (token) sessionStorage.setItem("stackchanGatewayToken", token);
   else sessionStorage.removeItem("stackchanGatewayToken");
   headers = token ? {Authorization: "Bearer " + token} : {};
-  loadPolicy(); loadTimers(); loadModelProfiles(); loadAppAllowlist(); loadActivity();
+  loadPolicy(); loadTimers(); loadModelProfiles(); loadAppAllowlist(); loadActivity(); loadBridgeStatus();
 };
 document.getElementById("preset-safe").onclick = () => policyState && savePolicy(new Set(policyState.safe_default_tools));
 document.getElementById("preset-none").onclick = () => policyState && savePolicy(new Set());
@@ -642,7 +699,7 @@ document.getElementById("preset-all").onclick = () => {
     savePolicy(new Set(policyState.tools.map(tool => tool.name)));
   }
 };
-loadStatus(); loadPolicy(); loadTimers(); loadModelProfiles(); loadAppAllowlist(); loadActivity();
+loadStatus(); loadPolicy(); loadTimers(); loadModelProfiles(); loadAppAllowlist(); loadActivity(); loadBridgeStatus();
 function updateNavigation() {
   const hash = location.hash || "#overview";
   document.querySelectorAll(".rail nav a").forEach(link => {

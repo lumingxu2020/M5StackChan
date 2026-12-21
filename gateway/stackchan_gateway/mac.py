@@ -167,6 +167,33 @@ def open_app(bundle_id: str, name: str) -> dict[str, Any]:
     return {"opened": name}
 
 
+def close_app(bundle_id: str, name: str) -> dict[str, Any]:
+    if not bundle_id or not re.fullmatch(r"[A-Za-z0-9]+(?:[A-Za-z0-9-]*\.[A-Za-z0-9-]+)+", bundle_id):
+        return {"error": "无效的应用 Bundle ID。"}
+    if bundle_id.casefold() == "com.apple.finder":
+        return {"error": "为避免影响桌面，不支持退出访达（Finder）。"}
+    check = _applescript(
+        'on run argv\n'
+        '  tell application "System Events" to return (exists (processes where bundle identifier is (item 1 of argv)))\n'
+        'end run',
+        arguments=[bundle_id],
+    )
+    if "error" in check:
+        return check
+    if check.get("value", "").lower() != "true":
+        return {"closed": name, "was_running": False}
+    result = _applescript(
+        'on run argv\n'
+        '  tell application id (item 1 of argv) to quit\n'
+        'end run',
+        timeout=LONG_TIMEOUT_SECONDS,
+        arguments=[bundle_id],
+    )
+    if "error" in result:
+        return {"error": f"无法关闭 {name}：{result['error']}"}
+    return {"closed": name, "was_running": True}
+
+
 FINDER_FOLDERS = {
     "desktop": "Desktop",
     "downloads": "Downloads",
@@ -285,7 +312,7 @@ def weather(location: str | None = None) -> dict[str, Any]:
     current = (data.get("current_condition") or [{}])[0]
     area = (data.get("nearest_area") or [{}])[0]
     return {
-        "location": (area[0].get("areaName") or [{}])[0].get("value", query),
+        "location": (area.get("areaName") or [{}])[0].get("value", query),
         "temp_c": current.get("temp_C"),
         "feels_like_c": current.get("FeelsLikeC"),
         "humidity": current.get("humidity"),
@@ -353,6 +380,125 @@ def reminders_pending(list_name: str = "Reminders") -> dict[str, Any]:
         return result
     items = [line.strip() for line in result.get("value", "").splitlines() if line.strip()]
     return {"list": list_name, "items": items}
+
+
+# ---------- desktop control & automation --------------------------------------
+
+def dark_mode(action: str = "status") -> dict[str, Any]:
+    action = (action or "status").strip().lower()
+    if action == "status":
+        res = _applescript('tell application "System Events" to get dark mode of appearance preferences')
+        if "error" in res:
+            return res
+        return {"enabled": res.get("value", "").lower() == "true"}
+    if action in {"on", "off"}:
+        flag = "true" if action == "on" else "false"
+        res = _applescript(f'tell application "System Events" to set dark mode of appearance preferences to {flag}')
+        if "error" in res:
+            return res
+        return {"enabled": action == "on"}
+    if action == "toggle":
+        res = _applescript(
+            'tell application "System Events" to set dark mode of appearance preferences '
+            'to not dark mode of appearance preferences'
+        )
+        if "error" in res:
+            return res
+        return dark_mode("status")
+    return {"error": "action 仅支持 status、on、off 或 toggle。"}
+
+
+def screenshot(target: str = "desktop") -> dict[str, Any]:
+    if not _command_exists("screencapture"):
+        return {"error": "screencapture not available"}
+    target = (target or "desktop").strip().lower()
+    if target == "clipboard":
+        proc = _run(["screencapture", "-x", "-c"], timeout=LONG_TIMEOUT_SECONDS)
+        if proc.returncode != 0:
+            return {"error": proc.stderr.strip() or "截图失败，请检查屏幕录制权限。"}
+        return {"saved_to": "clipboard"}
+    if target == "desktop":
+        desktop = Path.home() / "Desktop"
+        if not desktop.is_dir():
+            return {"error": "桌面文件夹不可用。"}
+        filename = f"StackChan-{datetime.now().strftime('%Y%m%d-%H%M%S')}.png"
+        path = desktop / filename
+        proc = _run(["screencapture", "-x", str(path)], timeout=LONG_TIMEOUT_SECONDS)
+        if proc.returncode != 0 or not path.exists():
+            return {"error": proc.stderr.strip() or "截图失败，请检查屏幕录制权限。"}
+        return {"saved_to": str(path), "filename": filename}
+    return {"error": "target 仅支持 desktop 或 clipboard。"}
+
+
+def sleep_display() -> dict[str, Any]:
+    if not _command_exists("pmset"):
+        return {"error": "pmset not available"}
+    proc = _run(["pmset", "displaysleepnow"], timeout=DEFAULT_TIMEOUT_SECONDS)
+    if proc.returncode != 0:
+        return {"error": proc.stderr.strip() or "息屏失败。"}
+    return {"display_slept": True}
+
+
+def search_files(query: str, limit: int = 10) -> dict[str, Any]:
+    if not _command_exists("mdfind"):
+        return {"error": "mdfind not available"}
+    term = (query or "").strip()
+    if not term or len(term) > 80 or any(ord(c) < 32 for c in term):
+        return {"error": "请输入 1～80 字的搜索关键词。"}
+    cap = max(1, min(20, int(limit)))
+    proc = _run(
+        ["mdfind", "-onlyin", str(Path.home()), "-name", term],
+        timeout=LONG_TIMEOUT_SECONDS,
+    )
+    if proc.returncode != 0:
+        return {"error": proc.stderr.strip() or "Spotlight 搜索失败。"}
+    matches = [line for line in proc.stdout.splitlines() if line.strip()][:cap]
+    return {"query": term, "count": len(matches), "matches": matches}
+
+
+def list_shortcuts() -> dict[str, Any]:
+    if not _command_exists("shortcuts"):
+        return {"error": "shortcuts command not available"}
+    proc = _run(["/usr/bin/shortcuts", "list"], timeout=LONG_TIMEOUT_SECONDS)
+    if proc.returncode != 0:
+        return {"error": proc.stderr.strip() or "无法读取快捷指令列表。"}
+    names = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    return {"count": len(names), "shortcuts": names}
+
+
+def run_shortcut(name: str, input_text: str | None = None) -> dict[str, Any]:
+    target = (name or "").strip()
+    if not target or len(target) > 120 or "\x00" in target:
+        return {"error": "请输入有效的快捷指令名称。"}
+    listing = list_shortcuts()
+    if "error" in listing:
+        return listing
+    available = listing["shortcuts"]
+    matched = next((s for s in available if s.casefold() == target.casefold()), None)
+    if matched is None:
+        return {"error": f"未找到名为「{target}」的快捷指令。"}
+    proc = _run(
+        ["/usr/bin/shortcuts", "run", matched],
+        input_text=input_text,
+        timeout=LONG_TIMEOUT_SECONDS,
+    )
+    if proc.returncode != 0:
+        return {"error": proc.stderr.strip() or f"运行快捷指令「{matched}」失败。"}
+    output = proc.stdout.strip()
+    return {"ran": matched, **({"output": output[:1000]} if output else {})}
+
+
+def music_control(action: str) -> dict[str, Any]:
+    actions = {
+        "play": "play",
+        "pause": "pause",
+        "playpause": "playpause",
+        "next": "next track",
+        "previous": "previous track",
+    }
+    if action not in actions:
+        return {"error": f"unknown action {action}"}
+    return _applescript(f'tell application "Music" to {actions[action]}')
 
 
 # ---------- speak (local TTS, doesn't conflict with robot) --------------------

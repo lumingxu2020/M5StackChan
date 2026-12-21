@@ -293,6 +293,13 @@ async def _tool_open_app(args: Mapping[str, str]) -> dict[str, Any]:
     return await asyncio.to_thread(mac_helpers.open_app, app["bundle_id"], app["name"])
 
 
+async def _tool_close_app(args: Mapping[str, str]) -> dict[str, Any]:
+    app = await asyncio.to_thread(tool_access.find_app, args["name"])
+    if app is None:
+        return {"error": "应用未获授权，请在 Gateway 的应用白名单中添加。", "blocked": True}
+    return await asyncio.to_thread(mac_helpers.close_app, app["bundle_id"], app["name"])
+
+
 async def _tool_open_website(args: Mapping[str, str]) -> dict[str, Any]:
     return await asyncio.to_thread(mac_helpers.open_website, args["url"])
 
@@ -307,6 +314,42 @@ async def _tool_create_note(args: Mapping[str, str]) -> dict[str, Any]:
 
 async def _tool_spotify_control(args: Mapping[str, str]) -> dict[str, Any]:
     return await asyncio.to_thread(mac_helpers.spotify_control, args.get("action", ""))
+
+
+async def _tool_music_control(args: Mapping[str, str]) -> dict[str, Any]:
+    return await asyncio.to_thread(mac_helpers.music_control, args.get("action", ""))
+
+
+async def _tool_dark_mode(args: Mapping[str, str]) -> dict[str, Any]:
+    return await asyncio.to_thread(mac_helpers.dark_mode, args.get("action") or "status")
+
+
+async def _tool_screenshot(args: Mapping[str, str]) -> dict[str, Any]:
+    return await asyncio.to_thread(mac_helpers.screenshot, args.get("target") or "desktop")
+
+
+async def _tool_sleep_display(_: Mapping[str, str]) -> dict[str, Any]:
+    return await asyncio.to_thread(mac_helpers.sleep_display)
+
+
+async def _tool_search_files(args: Mapping[str, str]) -> dict[str, Any]:
+    try:
+        limit = int(args.get("limit") or "10")
+    except ValueError:
+        limit = 10
+    return await asyncio.to_thread(mac_helpers.search_files, args.get("query", ""), limit)
+
+
+async def _tool_list_shortcuts(_: Mapping[str, str]) -> dict[str, Any]:
+    return await asyncio.to_thread(mac_helpers.list_shortcuts)
+
+
+async def _tool_run_shortcut(args: Mapping[str, str]) -> dict[str, Any]:
+    return await asyncio.to_thread(
+        mac_helpers.run_shortcut,
+        args.get("name", ""),
+        args.get("input_text") or None,
+    )
 
 
 async def _tool_timer_set(args: Mapping[str, str]) -> dict[str, Any]:
@@ -823,6 +866,19 @@ def _register_all() -> None:
         handler=_tool_open_app,
     ))
     register(ToolSpec(
+        name="computer_butler_close_app",
+        description="正常退出（关闭）应用白名单中正在运行的 Mac App。",
+        category="control",
+        parameters={
+            "name": {
+                "type": "string",
+                "required": True,
+                "description": "白名单中的 App 名称或 Bundle ID，如 Safari 或 Calculator。",
+            },
+        },
+        handler=_tool_close_app,
+    ))
+    register(ToolSpec(
         name="computer_butler_open_website",
         description="在 Mac 的 Safari 中打开用户指定的网页。",
         category="control",
@@ -865,6 +921,80 @@ def _register_all() -> None:
             },
         },
         handler=_tool_spotify_control,
+    ))
+    register(ToolSpec(
+        name="computer_butler_music_control",
+        description="控制 Mac 上 Apple Music 播放/暂停/切换/下一首/上一首。",
+        category="control",
+        parameters={
+            "action": {
+                "type": "string",
+                "required": True,
+                "enum": ["play", "pause", "playpause", "next", "previous"],
+                "description": "play/pause/playpause/next/previous。",
+            },
+        },
+        handler=_tool_music_control,
+    ))
+    register(ToolSpec(
+        name="computer_butler_dark_mode",
+        description="查询、开启、关闭或切换 Mac 的深色模式。",
+        category="control",
+        parameters={
+            "action": {
+                "type": "string",
+                "enum": ["status", "on", "off", "toggle"],
+                "description": "status 查询，on 开启，off 关闭，toggle 切换。默认 status。",
+            },
+        },
+        handler=_tool_dark_mode,
+    ))
+    register(ToolSpec(
+        name="computer_butler_screenshot",
+        description="给 Mac 屏幕截图，默认保存到桌面，也可直接复制到剪贴板。",
+        category="control",
+        parameters={
+            "target": {
+                "type": "string",
+                "enum": ["desktop", "clipboard"],
+                "description": "desktop 保存到桌面，clipboard 复制到剪贴板。",
+            },
+        },
+        handler=_tool_screenshot,
+    ))
+    register(ToolSpec(
+        name="computer_butler_sleep_display",
+        description="立即让 Mac 显示器息屏/休眠（不会关机）。",
+        category="control",
+        parameters={},
+        handler=_tool_sleep_display,
+    ))
+    register(ToolSpec(
+        name="computer_butler_search_files",
+        description="使用 Spotlight 在 Mac 个人文件夹中按文件名关键词搜索文件。",
+        category="info",
+        parameters={
+            "query": {"type": "string", "required": True, "description": "文件名关键词，1～80 字。"},
+            "limit": {"type": "integer", "description": "最多返回条数，1～20，默认 10。"},
+        },
+        handler=_tool_search_files,
+    ))
+    register(ToolSpec(
+        name="computer_butler_list_shortcuts",
+        description="列出 Mac 上已安装的 Apple 快捷指令名称。",
+        category="info",
+        parameters={},
+        handler=_tool_list_shortcuts,
+    ))
+    register(ToolSpec(
+        name="computer_butler_run_shortcut",
+        description="运行 Mac 上已存在的 Apple 快捷指令（先通过列表确认名称）。",
+        category="control",
+        parameters={
+            "name": {"type": "string", "required": True, "description": "快捷指令的完整名称。"},
+            "input_text": {"type": "string", "description": "传给快捷指令的可选输入文本。"},
+        },
+        handler=_tool_run_shortcut,
     ))
     register(ToolSpec(
         name="computer_butler_timer_set",
