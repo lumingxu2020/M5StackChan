@@ -262,11 +262,13 @@ def create_note(title: str, body: str) -> dict[str, Any]:
 # ---------- Spotify ------------------------------------------------------------
 
 def spotify_now_playing() -> dict[str, Any]:
-    script = (
-        'tell application "Spotify" to '
-        '{name, artist of current track, album of current track, '
-        'player position, player state}'
-    )
+    script = """
+    if application "Spotify" is not running then return "stopped"
+    tell application "Spotify"
+        if player state is stopped then return "stopped"
+        return (name of current track) & tab & (artist of current track) & tab & (album of current track) & tab & (player position as text) & tab & (player state as text)
+    end tell
+    """
     result = _applescript(script, timeout=LONG_TIMEOUT_SECONDS)
     if "error" in result:
         # Not running returns an AppleScript error; surface that as structured data.
@@ -274,7 +276,9 @@ def spotify_now_playing() -> dict[str, Any]:
             return {"playing": False}
         return result
     raw = result.get("value", "")
-    parts = [p.strip() for p in raw.split(",")]
+    if raw == "stopped":
+        return {"playing": False, "state": "stopped"}
+    parts = [p.strip() for p in raw.split("\t")]
     if len(parts) < 5:
         return {"playing": False, "raw": raw}
     name, artist, album, position, state = parts[:5]
@@ -283,7 +287,7 @@ def spotify_now_playing() -> dict[str, Any]:
         "track": name,
         "artist": artist,
         "album": album,
-        "position_seconds": _to_float(position),
+        "position_seconds": _to_float(position.replace(",", ".")),
         "state": state,
     }
 

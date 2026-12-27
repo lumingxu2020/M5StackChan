@@ -22,6 +22,7 @@
 | 打开应用 | “在 Mac 上打开 Google Chrome。” | App 须已安装，并出现在 Gateway 的「应用白名单」中。 |
 | Safari / Finder | “用 Safari 打开 apple.com。”“在 Finder 打开下载文件夹。” | 网页限 HTTP/HTTPS。Finder 支持桌面、下载、文稿、应用程序和个人文件夹。 |
 | 音量与媒体 | “把电脑音量调到 30。”“Spotify 下一首。” | 系统音量及播放取决于 Mac 当前环境，Spotify 功能要求安装对应应用。 |
+| 按歌名或歌手点歌 | “播放周杰伦的晴天。”“放一首陈奕迅的歌。” | 默认查 Mac「音乐」资料库。指定 Spotify 时需配置曲库搜索。 |
 | 新建备忘录 | “新建备忘录，标题是待办，正文是周五交报告。” | 写入备忘录默认账户，可能随账户同步。macOS 可能要求自动化授权。 |
 | 提醒与番茄钟 | “三分钟后提醒我。”“开始专注 25 分钟，任务是写报告，休息 5 分钟。” | 桥接和网页共用计时器。通知与朗读来自 Mac。 |
 | 查询与简报 | “今天上海天气怎么样？”“看看今天的日程。” | 天气需要网络。查询日历、提醒事项或剪贴板需要各自的工具授权，部分功能还需 macOS 权限。 |
@@ -29,6 +30,15 @@
 | 指定模型问答 | “请用 Gemini 回答，为什么天空是蓝色的？” | 先配置服务商并启用 `ask_model`。这次问题会交给指定模型，原厂语音链路继续处理唤醒、识别和播报。 |
 
 摄像头互动、触摸事件、主动操控舵机和通过机器人扬声器主动播报没有接入本项目。HTTP 对话返回的表情和动作字段需要调用客户端自行解释和执行。
+
+### 语音点歌
+
+在控制面板开启对应播放器的控制开关。首次使用时，macOS 可能要求允许网关控制播放器。声音从播放器当前的输出设备播放。
+
+- **Mac「音乐」**（`computer_butler_music_control`）搜索已加入资料库的歌曲，无需额外密钥。不会搜索整个 Apple Music 在线曲库。
+- **Spotify**（`computer_butler_spotify_control`）需要登录桌面客户端。要按名称点歌，在本机 `gateway/.env` 填写 Spotify 开发者应用的 `SPOTIFY_CLIENT_ID`、`SPOTIFY_CLIENT_SECRET` 和账户地区 `SPOTIFY_MARKET`（两位字母），重启网关和小智桥接。网关使用[应用凭据](https://developer.spotify.com/documentation/web-api/tutorials/client-credentials-flow)向 [Spotify 曲库](https://developer.spotify.com/documentation/web-api/reference/search)发送歌名或歌手及地区，取前 10 条结果进行匹配。普通播放、暂停和切歌无需这些凭据。
+
+两个工具都使用 `action=play`。只传 `title` 播放首个同名结果，只传 `artist` 从匹配结果里随机选一首，同时指定则要求两者都匹配。请使用播放器展示的名称，例如 `{"action":"play","title":"晴天","artist":"周杰伦"}`。两项都省略会继续播放。找不到歌曲时不会自动改用其他平台。
 
 ## 快速开始
 
@@ -50,7 +60,7 @@ chmod 600 .env
 python -m uvicorn app:app --host 127.0.0.1 --port 8765
 ```
 
-打开 [本机控制面板](http://127.0.0.1:8765/)，输入 Gateway Token 并点「保存到本次标签页」。在「快速测试」输入一句话，点击「问 jammy」即可看到模拟响应。`curl -fsS http://127.0.0.1:8765/health` 可检查服务状态和工具清单。
+打开 [本机控制面板](http://127.0.0.1:8765/)，输入 Gateway Token 并点「应用 Token」。在「对话测试」输入一句话，点击「发送消息」即可看到模拟响应。`curl -fsS http://127.0.0.1:8765/health` 可检查服务状态和工具清单。
 
 模拟模式跳过 Gateway 的模型请求。直接调用工具或通过原厂小智调用工具时，获准的操作仍可能真实执行，例如写剪贴板、开应用或发送网络查询。
 
@@ -71,6 +81,12 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8765
 桥接由 Mac 主动连接小智服务，普通 MCP 接入可保留 Gateway 的本机监听地址。仓库不安装后台服务。需要开机登录后运行时，可另行配置用户级 macOS LaunchAgent。程序工作目录应指向 `gateway/`，可使用 LaunchAgent 标签 `com.stackchan.gateway` 与 `com.stackchan.xiaozhi-bridge`，其中后者是控制面板尝试重新加载的标签。
 
 通过 Gateway Token 可读取连接诊断。当连接中断时，面板显示故障类别和预计重试时间。超过 50 秒未收到状态更新时，面板显示状态过期。「已响应的工具列表」表示桥接向小智发出了该次列表响应。心跳和列表响应都无法确认实体设备是否在线。
+
+## 机器人昵称
+
+在 `gateway/.env` 中设置 `STACKCHAN_ROBOT_NAME=Jim`，重启网关与小智桥接后刷新页面。昵称用于网关对话、面板、游戏和提醒。支持 1 到 24 个字符，可使用中英文、数字、空格、连字符、下划线和间隔号，至少含一个字母或数字。未设置或格式不正确时使用 Jammy。
+
+原厂语音自称需在手机 StackChan World 的「AI 智能体」中单独修改名称，保存后重启机器人。此设置不改变唤醒词。详见 [M5Stack 设置说明](https://docs.m5stack.com/zh_CN/StackChan)。
 
 ## 模型配置
 

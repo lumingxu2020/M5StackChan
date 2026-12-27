@@ -82,13 +82,16 @@ def test_forget_session(monkeypatch):
 
 
 def test_dashboard_renders(monkeypatch):
+    monkeypatch.setenv("STACKCHAN_ROBOT_NAME", "Jim")
     monkeypatch.setenv("STACKCHAN_MOCK_MODE", "true")
     response = client.get("/")
     assert response.status_code == 200
     assert "StackChan Mac Gateway" in response.text
     assert 'getElementById("timers").innerHTML' not in response.text
     assert "label.textContent" in response.text
-    assert "Jammy 功能开关" in response.text
+    assert "Jim 功能开关" in response.text
+    assert "你好，Jim" in response.text
+    assert "__ROBOT_NAME__" not in response.text
     assert "input.dataset.tool" in response.text
 
 

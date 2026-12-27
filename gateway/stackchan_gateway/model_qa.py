@@ -1,4 +1,4 @@
-"""Independent, text-only model calls for Jammy's ask-model tool."""
+"""Independent, text-only model calls for the ask-model tool."""
 
 from __future__ import annotations
 

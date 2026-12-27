@@ -6,6 +6,8 @@ import random
 import sqlite3
 from pathlib import Path
 
+from .config import robot_name
+
 ROLES = {
     "猫猫": "你是一只温柔、俏皮的猫猫，偶尔用喵结尾，不妨碍清楚回答。",
     "船长": "你是乐观的太空船长，用简短冒险语气回答。",
@@ -14,7 +16,7 @@ ROLES = {
     "默认": "自然、友好地回答。",
 }
 STORY = [
-    ("你和 Jammy 在月光下发现一扇发光的门。要推门，还是先观察？", {"推门": 1, "观察": 2}),
+    ("你和 {robot} 在月光下发现一扇发光的门。要推门，还是先观察？", {"推门": 1, "观察": 2}),
     ("门后是一艘迷你飞船，控制台闪着蓝光。要启动，还是检查？", {"启动": 3, "检查": 4}),
     ("门边有一枚星星钥匙。要拿起，还是敲门？", {"拿起": 4, "敲门": 1}),
     ("飞船带你们飞向星海。你们发现了一颗会唱歌的星球。冒险暂告一段落！", {}),
@@ -63,7 +65,7 @@ def adventure(action: str, choice: str = "") -> dict:
             current = choices[choice]
         db.execute("INSERT OR REPLACE INTO state VALUES ('story', ?)", (str(current),))
         text, choices = STORY[current]
-        return {"story": text, "choices": list(choices), "finished": not choices}
+        return {"story": text.format(robot=robot_name()), "choices": list(choices), "finished": not choices}
 
 
 def guess(action: str, number: str = "") -> dict:

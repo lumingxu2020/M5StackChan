@@ -88,3 +88,12 @@ def test_save_autonomous_tool_policy_preserves_other_env_values(
     assert "DEEPSEEK_API_KEY=keep-secret" in content
     assert "STACKCHAN_AUTONOMOUS_TOOL_MODE=custom" in content
     assert "computer_butler_open_app,computer_butler_time" in content
+
+
+def test_robot_name_and_fallback(monkeypatch):
+    from stackchan_gateway.config import robot_name
+    for invalid in ("", "   ", "<script>", "x" * 25, "a\nb", "${bad}", "---"):
+        monkeypatch.setenv("STACKCHAN_ROBOT_NAME", invalid)
+        assert robot_name() == "Jammy"
+    monkeypatch.setenv("STACKCHAN_ROBOT_NAME", "  小吉 Jim  ")
+    assert robot_name() == "小吉 Jim"

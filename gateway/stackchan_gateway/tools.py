@@ -26,7 +26,8 @@ from datetime import datetime, timezone
 from time import monotonic
 from typing import Any, Awaitable, Callable, Mapping
 
-from . import effects, mac as mac_helpers, model_qa, play, tool_access
+from . import effects, mac as mac_helpers, model_qa, play, song_request, tool_access
+from .config import robot_name
 
 
 ToolHandler = Callable[[Mapping[str, str]], Awaitable[dict[str, Any]]]
@@ -198,6 +199,7 @@ async def _tool_status(_: Mapping[str, str]) -> dict[str, Any]:
     settings = load_settings()
     return {
         "status": "ok" if settings.configured else "needs_configuration",
+        "robot_name": robot_name(),
         "provider": settings.provider.value,
         "model": settings.model,
         "mode": "mock" if settings.mock_mode else "live",
@@ -312,12 +314,22 @@ async def _tool_create_note(args: Mapping[str, str]) -> dict[str, Any]:
     return await asyncio.to_thread(mac_helpers.create_note, args["title"], args.get("body", ""))
 
 
+async def _player_control(player: str, args: Mapping[str, str]) -> dict[str, Any]:
+    action = args["action"].lower()
+    if args["title"] or args["artist"]:
+        if action != "play":
+            return {"error": "只有 play 可指定歌名或歌手。"}
+        return await asyncio.to_thread(song_request.play, player, args["title"], args["artist"])
+    control = mac_helpers.spotify_control if player == "spotify" else mac_helpers.music_control
+    return await asyncio.to_thread(control, action)
+
+
 async def _tool_spotify_control(args: Mapping[str, str]) -> dict[str, Any]:
-    return await asyncio.to_thread(mac_helpers.spotify_control, args.get("action", ""))
+    return await _player_control("spotify", args)
 
 
 async def _tool_music_control(args: Mapping[str, str]) -> dict[str, Any]:
-    return await asyncio.to_thread(mac_helpers.music_control, args.get("action", ""))
+    return await _player_control("music", args)
 
 
 async def _tool_dark_mode(args: Mapping[str, str]) -> dict[str, Any]:
@@ -423,18 +435,18 @@ _TRUTHS = [
     "你最近偷偷循环播放最多的歌是哪一首？",
     "如果只能保留一个 App，你会留哪个？",
     "上一次哭是因为什么？",
-    "你最想 StackChan 帮你做什么？",
+    "你最想 {robot} 帮你做什么？",
 ]
 
 _DARES = [
-    "对 StackChan 做一个最夸张的表情。",
+    "对 {robot} 做一个最夸张的表情。",
     "用三种动物叫声描述你今天的天气。",
     "假装你是一只刚启动的扫地机器人。",
     "讲一个只能用三个字概括的笑话。",
 ]
 
 _STORY_STARTERS = [
-    "那天深夜 11 点 11 分，StackChan 的眼睛自己亮了起来。",
+    "那天深夜 11 点 11 分，{robot} 的眼睛自己亮了起来。",
     "她在地铁里碰到一只会说话的仓鼠。",
     "如果机器人能做梦，那它会梦见什么？",
     "城市的天空中掉下来一只没有电池的无人机。",
@@ -516,12 +528,12 @@ async def _tool_riddle(_: Mapping[str, str]) -> dict[str, Any]:
 async def _tool_truth_or_dare(args: Mapping[str, str]) -> dict[str, Any]:
     kind = (args.get("kind") or "truth").lower()
     if kind == "dare":
-        return {"kind": "dare", "prompt": random.choice(_DARES)}
-    return {"kind": "truth", "prompt": random.choice(_TRUTHS)}
+        return {"kind": "dare", "prompt": random.choice(_DARES).format(robot=robot_name())}
+    return {"kind": "truth", "prompt": random.choice(_TRUTHS).format(robot=robot_name())}
 
 
 async def _tool_story_starter(_: Mapping[str, str]) -> dict[str, Any]:
-    return {"starter": random.choice(_STORY_STARTERS)}
+    return {"starter": random.choice(_STORY_STARTERS).format(robot=robot_name())}
 
 
 async def _tool_emoji_mood(_: Mapping[str, str]) -> dict[str, Any]:
@@ -733,7 +745,7 @@ def _register_all() -> None:
     ))
     register(ToolSpec(
         name="computer_butler_status",
-        description="检查 Gateway 的 provider、模型、是否已配置、可用工具数。不会泄露密钥。",
+        description="查询机器人在 Mac 网关的名字、provider、模型、是否已配置、可用工具数。不会泄露密钥。",
         category="info",
         parameters={},
         handler=_tool_status,
@@ -908,11 +920,16 @@ def _register_all() -> None:
         },
         handler=_tool_create_note,
     ))
+    song_fields = {
+        "title": {"type": "string", "description": "play 点歌时的准确歌名，不含书名号或歌手。"},
+        "artist": {"type": "string", "description": "play 时的歌手名。只指定歌手时随机播放其一首歌。"},
+    }
     register(ToolSpec(
         name="computer_butler_spotify_control",
-        description="控制 Mac 上 Spotify 播放/暂停/下一首/上一首。",
+        description="用户指定 Spotify 时，按歌名或歌手点歌（play），也可继续播放、暂停、上/下一首。",
         category="control",
         parameters={
+            **song_fields,
             "action": {
                 "type": "string",
                 "required": True,
@@ -924,9 +941,10 @@ def _register_all() -> None:
     ))
     register(ToolSpec(
         name="computer_butler_music_control",
-        description="控制 Mac 上 Apple Music 播放/暂停/切换/下一首/上一首。",
+        description="默认用 Mac 音乐资料库点歌。play 可指定歌名、歌手或两者，不指定则继续播放。也可暂停、切换、上/下一首。",
         category="control",
         parameters={
+            **song_fields,
             "action": {
                 "type": "string",
                 "required": True,

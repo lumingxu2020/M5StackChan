@@ -19,6 +19,8 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
+from .config import robot_name
+
 LOGGER = logging.getLogger("stackchan.effects")
 
 MAX_TIMERS = 32
@@ -113,7 +115,7 @@ class TimerStore:
             if entry.notify:
                 await asyncio.to_thread(
                     _notify,
-                    title="StackChan 提醒",
+                    title=f"{robot_name()} 提醒",
                     message=f"{entry.label}（{entry.duration_seconds} 秒）到啦",
                 )
         except Exception as exc:  # pragma: no cover - system call
@@ -130,7 +132,7 @@ class TimerStore:
             entry.fires_at = time.time() + entry.rest_seconds
             try:
                 await asyncio.sleep(entry.rest_seconds)
-                await asyncio.to_thread(_notify, "StackChan 提醒", "休息结束，可以开始下一轮了。")
+                await asyncio.to_thread(_notify, f"{robot_name()} 提醒", "休息结束，可以开始下一轮了。")
                 await asyncio.to_thread(_speak, "休息结束，可以开始下一轮了。")
             except asyncio.CancelledError:
                 return

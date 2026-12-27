@@ -25,3 +25,12 @@ def test_guess_and_role(tmp_path, monkeypatch):
     assert play.role()['role'] == '船长'
     assert 'error' in play.role('不存在')
     assert asyncio.run(tools.execute('play_adventure', {'action': '开始'}))['choices']
+
+
+def test_robot_nickname(tmp_path, monkeypatch):
+    from stackchan_gateway.providers import system_instructions
+    monkeypatch.setenv("STACKCHAN_PLAY_DB", str(tmp_path / "play.db"))
+    monkeypatch.setenv("STACKCHAN_ROBOT_NAME", "Jim")
+    assert "Jim" in play.adventure("开始")["story"]
+    assert "Your name is Jim." in system_instructions()
+    assert asyncio.run(tools.execute("computer_butler_status", {}))["robot_name"] == "Jim"

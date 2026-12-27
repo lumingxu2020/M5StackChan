@@ -26,12 +26,14 @@ from openai import OpenAI
 from pydantic import ValidationError
 
 from . import tool_access, tools
-from .config import ProviderName, Settings
+from .config import ProviderName, Settings, robot_name
 from .models import RobotReply, ToolCallLogEntry, ToolCallReply
 
 LOGGER = logging.getLogger("stackchan.providers")
 
-SYSTEM_INSTRUCTIONS = """You are the brain of a small desktop robot named StackChan.
+def system_instructions() -> str:
+    return f"""You are a small StackChan desktop robot. Your name is {robot_name()}.
+When asked your name, use that exact spelling, even when speaking another language.
 Reply naturally and briefly in the user's language. The speech field will be spoken aloud,
 so do not use Markdown, emoji, lists, or stage directions there. Select exactly one emotion
 and one safe head motion that fit the reply. Prefer motion 'none' when movement adds nothing.
@@ -90,7 +92,7 @@ class ModelProvider(ABC):
         else:
             user = f"JSON schema: {_schema_text()}\nUser message: {message}"
         return [
-            {"role": "system", "content": SYSTEM_INSTRUCTIONS},
+            {"role": "system", "content": system_instructions()},
             {"role": "user", "content": user},
         ]
 
@@ -193,7 +195,7 @@ class ModelProvider(ABC):
     def _build_messages(
         self, message: str, history_text: str, context_text: str
     ) -> list[dict[str, Any]]:
-        system_parts: list[str] = [SYSTEM_INSTRUCTIONS]
+        system_parts: list[str] = [system_instructions()]
         if context_text:
             system_parts.append("Current Mac context:\n" + context_text)
         if history_text:
@@ -235,7 +237,7 @@ class OpenAIProvider(ModelProvider):
         input_text = self._messages(message, repair=repair)[1]["content"]
         response = self.client.responses.create(
             model=self.settings.model,
-            instructions=SYSTEM_INSTRUCTIONS,
+            instructions=system_instructions(),
             input=input_text,
             store=False,
             text={

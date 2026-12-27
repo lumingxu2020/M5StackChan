@@ -179,13 +179,13 @@
       <section id="chat-panel" class="card">
         <h2>对话测试</h2>
         <p class="muted">测试默认模型，或允许它调用已授权工具。</p>
-        <label class="field">消息<textarea id="msg" rows="3" maxlength="2000">你好，Jammy</textarea></label>
+        <label class="field">消息<textarea id="msg" rows="3" maxlength="2000">你好，__ROBOT_NAME__</textarea></label>
         <div class="toolbar"><button class="primary" id="send">发送消息</button><button id="tools">带工具发送</button></div>
         <pre id="out" aria-live="polite">等待测试消息</pre>
       </section>
       <section id="model-qa" class="card">
         <h2>多模型问答</h2>
-        <p class="muted">Jammy 语音调用需要启用 <code>ask_model</code>。</p>
+        <p class="muted">__ROBOT_NAME__ 语音调用需要启用 <code>ask_model</code>。</p>
         <fieldset id="qa-fields" disabled>
           <div class="form-grid">
             <label class="field">服务商<select id="qa-provider"></select></label>
@@ -204,7 +204,7 @@
         <div id="timers"></div>
       </section>
       <section id="tool-panel" class="card wide">
-        <h2>Jammy 功能开关</h2>
+        <h2>__ROBOT_NAME__ 功能开关</h2>
         <p class="muted">控制小智和网关模型可以自主调用哪些工具。</p>
         <div class="toolbar"><button id="preset-safe" disabled>恢复安全默认</button><button id="preset-none" disabled>全部关闭</button><button id="preset-all" disabled>全部开启</button></div>
         <p id="policy-status" role="status" class="muted">请输入 Gateway Token 后加载开关。</p>
@@ -375,7 +375,7 @@ function renderTools() {
       input.type = "checkbox";
       input.checked = tool.enabled;
       input.dataset.tool = tool.name;
-      input.setAttribute("aria-label", `允许 Jammy 调用 ${tool.name}`);
+      input.setAttribute("aria-label", `允许 __ROBOT_NAME__ 调用 ${tool.name}`);
       input.addEventListener("change", () => updateOneTool(tool.name, input.checked));
       const slider = document.createElement("span");
       slider.className = "slider";
@@ -695,7 +695,7 @@ document.getElementById("save-token").onclick = () => {
 document.getElementById("preset-safe").onclick = () => policyState && savePolicy(new Set(policyState.safe_default_tools));
 document.getElementById("preset-none").onclick = () => policyState && savePolicy(new Set());
 document.getElementById("preset-all").onclick = () => {
-  if (policyState && window.confirm("全部开启会允许 Jammy 读取剪贴板、日历和提醒事项，并控制 Mac。确定继续吗？")) {
+  if (policyState && window.confirm("全部开启会允许 __ROBOT_NAME__ 读取剪贴板、日历和提醒事项，并控制 Mac。确定继续吗？")) {
     savePolicy(new Set(policyState.tools.map(tool => tool.name)));
   }
 };

@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import bridge_status, effects, memory, model_qa, play, tool_access, tools
-from .config import API_KEY_ENV, load_settings, save_autonomous_tool_policy
+from .config import API_KEY_ENV, load_settings, robot_name, save_autonomous_tool_policy
 from .models import (
     ChatRequest,
     HealthResponse,
@@ -352,7 +352,7 @@ def list_sessions() -> dict[str, Any]:
 
 @app.get("/", response_class=HTMLResponse)
 def dashboard() -> HTMLResponse:
-    return HTMLResponse(DASHBOARD_HTML)
+    return HTMLResponse(DASHBOARD_HTML.replace("__ROBOT_NAME__", robot_name()))
 
 
 DASHBOARD_HTML = Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8")

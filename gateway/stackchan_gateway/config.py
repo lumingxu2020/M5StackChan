@@ -42,6 +42,14 @@ class Settings:
         return self.mock_mode or bool(self.api_key)
 
 
+def robot_name() -> str:
+    """Local display name, also used in prompts and spoken game text."""
+    name = os.getenv("STACKCHAN_ROBOT_NAME", "").strip()
+    if 1 <= len(name) <= 24 and all(c.isalnum() or c in " -_·" for c in name) and any(c.isalnum() for c in name):
+        return name
+    return "Jammy"
+
+
 def as_bool(value: str | None) -> bool:
     return (value or "").strip().lower() in {"1", "true", "yes", "on"}
 
