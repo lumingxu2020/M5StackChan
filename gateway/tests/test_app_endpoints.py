@@ -154,3 +154,35 @@ def test_update_tool_policy_rejects_unknown_tool(monkeypatch):
     )
 
     assert response.status_code == 422
+
+
+def test_build_context_respects_autonomous_tool_policy(monkeypatch, tmp_path):
+    from stackchan_gateway import main
+
+    monkeypatch.setenv("STACKCHAN_PLAY_DB", str(tmp_path / "play.sqlite3"))
+    monkeypatch.setenv("STACKCHAN_AUTONOMOUS_TOOL_MODE", "safe")
+    called = []
+
+    async def fake_execute(name, args):
+        called.append(name)
+        if name == "computer_butler_battery":
+            return {"percent": 80, "charging": True}
+        if name == "computer_butler_frontmost":
+            return {"value": "SecretApp"}
+        return {}
+
+    monkeypatch.setattr(main.tools, "execute", fake_execute)
+
+    safe_ctx = asyncio.run(main._build_context())
+    assert "Battery: 80%" in safe_ctx
+    assert "SecretApp" not in safe_ctx
+    assert called == ["computer_butler_battery"]
+
+    called.clear()
+    monkeypatch.setenv("STACKCHAN_AUTONOMOUS_TOOL_MODE", "custom")
+    monkeypatch.setenv("STACKCHAN_AUTONOMOUS_ALLOWED_TOOLS", "computer_butler_frontmost")
+
+    custom_ctx = asyncio.run(main._build_context())
+    assert "Frontmost app: SecretApp" in custom_ctx
+    assert "Battery:" not in custom_ctx
+    assert called == ["computer_butler_frontmost"]

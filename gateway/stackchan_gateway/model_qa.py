@@ -99,13 +99,16 @@ async def ask(provider: str, question: str) -> dict:
         return {"error": "请先在 Gateway 的多模型问答面板配置模型和密钥。"}
     if as_bool(os.getenv("STACKCHAN_MOCK_MODE")):
         return {"provider": provider, "model": model, "answer": "（模拟）" + question[:500], "mock": True}
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    headers: dict[str, str] = {}
     messages = [{"role": "user", "content": question}]
-    body = {"model": model, "messages": messages, "stream": False}
+    body: dict[str, Any] = {"model": model, "messages": messages, "stream": False}
     if provider == "claude":
+        headers["x-api-key"] = key
         headers["anthropic-version"] = "2026-10-21"
         body.update(system=INSTRUCTIONS, max_tokens=1024)
     else:
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
         messages.insert(0, {"role": "system", "content": INSTRUCTIONS})
     if provider == "ollama":
         body["options"] = {"num_predict": 512}

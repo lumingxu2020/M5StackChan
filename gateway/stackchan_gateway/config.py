@@ -101,7 +101,8 @@ def save_autonomous_tool_policy(
         "STACKCHAN_AUTONOMOUS_TOOL_MODE": "custom",
         "STACKCHAN_AUTONOMOUS_ALLOWED_TOOLS": ",".join(enabled),
     }
-    lines = path.read_text(encoding="utf-8").splitlines()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     seen: set[str] = set()
     output: list[str] = []
     for line in lines:

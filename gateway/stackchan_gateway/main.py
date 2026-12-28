@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import os
 import subprocess
 from pathlib import Path
@@ -42,7 +43,7 @@ def require_gateway_token(
     authorization: Annotated[str | None, Header()] = None,
 ) -> None:
     expected = load_settings().gateway_token
-    if expected and authorization != f"Bearer {expected}":
+    if expected and not hmac.compare_digest(authorization or "", f"Bearer {expected}"):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing or invalid gateway token",
@@ -132,15 +133,24 @@ async def _build_context() -> str:
         f"Gateway: provider={settings.provider.value}, model={settings.model}, "
         f"mode={'mock' if settings.mock_mode else 'live'}"
     )
-    battery = await tools.execute("computer_butler_battery", {})
-    if "percent" in battery and battery["percent"] is not None:
-        parts.append(
-            f"Battery: {battery['percent']}% "
-            f"({'charging' if battery.get('charging') else 'on battery'})"
+    allowed = {
+        spec.name
+        for spec in tools.autonomous_tools(
+            settings.autonomous_tool_mode,
+            settings.autonomous_allowed_tools,
         )
-    frontmost = await tools.execute("computer_butler_frontmost", {})
-    if frontmost.get("value"):
-        parts.append(f"Frontmost app: {frontmost['value']}")
+    }
+    if "computer_butler_battery" in allowed:
+        battery = await tools.execute("computer_butler_battery", {})
+        if "percent" in battery and battery["percent"] is not None:
+            parts.append(
+                f"Battery: {battery['percent']}% "
+                f"({'charging' if battery.get('charging') else 'on battery'})"
+            )
+    if "computer_butler_frontmost" in allowed:
+        frontmost = await tools.execute("computer_butler_frontmost", {})
+        if frontmost.get("value"):
+            parts.append(f"Frontmost app: {frontmost['value']}")
     return "\n".join(parts)
 
 

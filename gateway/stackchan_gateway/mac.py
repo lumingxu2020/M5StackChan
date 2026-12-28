@@ -17,10 +17,11 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 DEFAULT_TIMEOUT_SECONDS = 4.0
 LONG_TIMEOUT_SECONDS = 8.0
+SPEAK_TIMEOUT_SECONDS = 20.0
 
 
 def _run(
@@ -305,7 +306,7 @@ def weather(location: str | None = None) -> dict[str, Any]:
     if not _command_exists("curl"):
         return {"error": "curl not available"}
     query = (location or "").strip() or os.getenv("STACKCHAN_WEATHER_LOCATION", "Shanghai")
-    url = f"https://wttr.in/{query}?format=j1&lang=zh"
+    url = f"https://wttr.in/{quote(query, safe='')}?format=j1&lang=zh"
     proc = _run(["curl", "-sS", "--max-time", "6", url], timeout=LONG_TIMEOUT_SECONDS)
     if proc.returncode != 0:
         return {"error": proc.stderr.strip() or "wttr.in request failed"}
@@ -517,7 +518,7 @@ def speak(text: str, voice: str | None = None) -> dict[str, Any]:
     if voice:
         args += ["-v", voice]
     args.append(text)
-    proc = _run(args, timeout=LONG_TIMEOUT_SECONDS)
+    proc = _run(args, timeout=SPEAK_TIMEOUT_SECONDS)
     if proc.returncode != 0:
         return {"error": proc.stderr.strip() or "say failed"}
     return {"said": text}

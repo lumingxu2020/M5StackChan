@@ -47,3 +47,32 @@ def test_dashboard_and_tool_share_write_only_configuration(tmp_path, monkeypatch
 def test_model_tool_requires_opt_in_for_safe_mode():
     assert "ask_model" not in {item.name for item in tools.autonomous_tools("safe")}
     assert [item.name for item in tools.autonomous_tools("custom", {"ask_model"})] == ["ask_model"]
+
+
+def test_claude_uses_x_api_key_header(tmp_path, monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(model_qa, "CONFIG_PATH", tmp_path / "model-qa.json")
+    monkeypatch.setenv("STACKCHAN_MOCK_MODE", "false")
+    model_qa.save_profile("claude", "claude-sonnet-4-5", "sk-ant-test")
+    captured = []
+
+    def respond(request):
+        captured.append(request)
+        return httpx.Response(200, json={"content": [{"type": "text", "text": "你好"}]})
+
+    client_factory = httpx.AsyncClient
+    monkeypatch.setattr(
+        model_qa.httpx,
+        "AsyncClient",
+        lambda **kw: client_factory(transport=httpx.MockTransport(respond), **kw),
+    )
+
+    result = asyncio.run(model_qa.ask("claude", "打个招呼"))
+
+    assert result["answer"] == "你好"
+    assert len(captured) == 1
+    headers = captured[0].headers
+    assert headers["x-api-key"] == "sk-ant-test"
+    assert "authorization" not in headers
+    assert "anthropic-version" in headers

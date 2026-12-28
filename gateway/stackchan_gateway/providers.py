@@ -96,6 +96,9 @@ class ModelProvider(ABC):
             {"role": "user", "content": user},
         ]
 
+    def _extra_args(self) -> dict[str, Any]:
+        return {}
+
     # ----- tool-calling path -----
 
     async def generate_with_tools(
@@ -264,9 +267,6 @@ class OpenAICompatibleProvider(ModelProvider):
             timeout=PROVIDER_TIMEOUT_SECONDS,
             max_retries=PROVIDER_MAX_RETRIES,
         )
-
-    def _extra_args(self) -> dict[str, Any]:
-        return {}
 
     def _complete(self, message: str, *, repair: bool = False) -> str:
         response = self.client.chat.completions.create(

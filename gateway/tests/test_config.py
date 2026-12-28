@@ -90,6 +90,22 @@ def test_save_autonomous_tool_policy_preserves_other_env_values(
     assert "computer_butler_open_app,computer_butler_time" in content
 
 
+def test_save_autonomous_tool_policy_creates_missing_env(monkeypatch, tmp_path):
+    from stat import S_IMODE
+
+    monkeypatch.setenv("STACKCHAN_AUTONOMOUS_TOOL_MODE", "safe")
+    monkeypatch.setenv("STACKCHAN_AUTONOMOUS_ALLOWED_TOOLS", "")
+    env_path = tmp_path / "nested" / ".env"
+
+    save_autonomous_tool_policy(["computer_butler_time"], env_path=env_path)
+
+    assert env_path.exists()
+    assert S_IMODE(env_path.stat().st_mode) == 0o600
+    content = env_path.read_text(encoding="utf-8")
+    assert "STACKCHAN_AUTONOMOUS_TOOL_MODE=custom" in content
+    assert "STACKCHAN_AUTONOMOUS_ALLOWED_TOOLS=computer_butler_time" in content
+
+
 def test_robot_name_and_fallback(monkeypatch):
     from stackchan_gateway.config import robot_name
     for invalid in ("", "   ", "<script>", "x" * 25, "a\nb", "${bad}", "---"):

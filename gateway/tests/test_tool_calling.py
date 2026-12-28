@@ -9,7 +9,7 @@ import pytest
 
 from stackchan_gateway import tools
 from stackchan_gateway.config import ProviderName, Settings
-from stackchan_gateway.providers import DeepSeekProvider
+from stackchan_gateway.providers import DeepSeekProvider, OpenAIProvider
 
 
 VALID_JSON = '{"speech":"三点了","emotion":"neutral","motion":"nod"}'
@@ -105,3 +105,21 @@ def test_tool_loop_declines_calls_outside_allowlist():
     reply = asyncio.run(provider.generate_with_tools("hi", enabled_tool_names={"computer_butler_joke"}))
 
     assert json.loads(reply.tool_calls[0].result_preview) == {"error": "Tool is not authorized"}
+
+
+def test_openai_provider_tool_loop_works():
+    settings = Settings(
+        provider=ProviderName.openai,
+        model="gpt-5.4-mini",
+        api_key="test-key",
+        gateway_token="",
+        mock_mode=False,
+    )
+    client = FakeClientTool(["tool_call", VALID_JSON])
+    provider = OpenAIProvider(settings, client=client)
+
+    reply = asyncio.run(provider.generate_with_tools("现在几点"))
+
+    assert reply.reply.speech == "三点了"
+    assert len(reply.tool_calls) == 1
+    assert len(client.chat.completions.calls) == 2
