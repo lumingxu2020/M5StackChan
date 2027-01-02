@@ -1,0 +1,90 @@
+diff --git a/firmware/main/hal/hal.cpp b/firmware/main/hal/hal.cpp
+index 3ca8a14..3e923d7 100644
+--- a/firmware/main/hal/hal.cpp
++++ b/firmware/main/hal/hal.cpp
+@@ -7,6 +7,9 @@
+ #include <memory>
+ #include <mooncake_log.h>
+ #include <nvs_flash.h>
++#ifdef CONFIG_BT_ENABLED
++#include <esp_bt.h>
++#endif
+ 
+ static std::unique_ptr<Hal> _hal_instance;
+ static const std::string_view _tag = "HAL";
+@@ -180,6 +183,13 @@ void Hal::startXiaozhi()
+ {
+     mclog::tagInfo(_tag, "start xiaozhi");
+ 
++#ifdef CONFIG_BT_ENABLED
++    if (esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_IDLE) {
++        esp_err_t bt_rel = esp_bt_controller_mem_release(ESP_BT_MODE_BLE);
++        mclog::tagInfo(_tag, "released unused BLE controller SRAM: {}", esp_err_to_name(bt_rel));
++    }
++#endif
++
+     auto& motion = GetStackChan().motion();
+     motion.setAutoAngleSyncEnabled(true);
+     motion.setAutoTorqueReleaseEnabled(true);
+diff --git a/firmware/main/hal/hal_imu.cpp b/firmware/main/hal/hal_imu.cpp
+index 24fdf60..0f0278c 100644
+--- a/firmware/main/hal/hal_imu.cpp
++++ b/firmware/main/hal/hal_imu.cpp
+@@ -19,21 +19,24 @@ static void _imu_task(void* param)
+     auto motion_detector = std::make_unique<MotionDetector>();
+     motion_detector->setShakeThreshold(16.0f);
+ 
+-    while (1) {
+-        if (_bmi270 && _bmi270->update()) {
+-            auto& data = _bmi270->getData();
+-            // mclog::debug("IMU Accel: {:.2f}\t{:.2f}\t{:.2f}", data.accel_x, data.accel_y, data.accel_z);
+-
+-            motion_detector->update(data.accel_x, data.accel_y, data.accel_z);
++    uint32_t fail_count = 0;
+ 
+-            if (motion_detector->isShakeDetected()) {
+-                mclog::tagInfo(_tag, "Shake Detected!");
+-                GetHAL().onImuMotionEvent.emit(ImuMotionEvent::Shake);
++    while (1) {
++        if (_bmi270) {
++            if (_bmi270->update()) {
++                fail_count = 0;
++                auto& data = _bmi270->getData();
++                // mclog::debug("IMU Accel: {:.2f}\t{:.2f}\t{:.2f}", data.accel_x, data.accel_y, data.accel_z);
++
++                motion_detector->update(data.accel_x, data.accel_y, data.accel_z);
++
++                if (motion_detector->isShakeDetected()) {
++                    mclog::tagInfo(_tag, "Shake Detected!");
++                    GetHAL().onImuMotionEvent.emit(ImuMotionEvent::Shake);
++                }
++            } else if ((++fail_count % 10) == 1) {
++                mclog::tagWarn(_tag, "BMI270 update failed (count={})", fail_count);
+             }
+-            // if (motion_detector->isPickUpDetected()) {
+-            //     mclog::tagInfo(_tag, "Pick Up Detected!");
+-            //     GetHAL().onImuMotionEvent.emit(ImuMotionEvent::PickUp);
+-            // }
+         }
+         vTaskDelay(pdMS_TO_TICKS(100));
+     }
+@@ -53,6 +56,6 @@ void Hal::imu_init()
+     }
+     mclog::tagInfo(_tag, "BMI270 init ok");
+ 
+-    // xTaskCreateWithCaps(_imu_task, "imu", 4096, NULL, 2, NULL, MALLOC_CAP_SPIRAM);
+-    xTaskCreatePinnedToCoreWithCaps(_imu_task, "imu", 4096, NULL, 2, NULL, 1, MALLOC_CAP_SPIRAM);
++    // Pin IMU polling to Core 0 so heavy audio_afe work on Core 1 cannot starve I2C/IMU
++    xTaskCreatePinnedToCoreWithCaps(_imu_task, "imu", 4096, NULL, 2, NULL, 0, MALLOC_CAP_SPIRAM);
+ }
+diff --git a/firmware/partitions.csv b/firmware/partitions.csv
+index 0656b16..8b9bc5a 100644
+--- a/firmware/partitions.csv
++++ b/firmware/partitions.csv
+@@ -5,5 +5,5 @@ otadata,  data, ota,     0xd000,    0x2000,
+ phy_init, data, phy,     0xf000,    0x1000,
+ ota_0,    app,  ota_0,   0x20000,   0x4f0000,
+ ota_1,    app,  ota_1,   ,          0x4f0000,
+-assets,   data, spiffs,  0xA00000,  4M,
++assets,   data, spiffs,  0xA00000,  5M,
+ coredump, data, coredump,,          0x10000,

@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import bridge_status, effects, memory, model_qa, play, tool_access, tools
+from . import bridge_status, effects, memory, model_qa, pet_web, play, tool_access, tools
 from .config import API_KEY_ENV, load_settings, robot_name, save_autonomous_tool_policy
 from .models import (
     ChatRequest,
@@ -38,6 +38,8 @@ app = FastAPI(
     ),
 )
 
+
+app.include_router(pet_web.router)
 
 def require_gateway_token(
     authorization: Annotated[str | None, Header()] = None,

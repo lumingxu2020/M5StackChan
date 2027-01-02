@@ -2,11 +2,16 @@
 
 让 **M5Stack StackChan** 通过对话操作 Mac mini 或其他运行 macOS 的 Mac。你可以让它打开应用或网页、设置番茄钟、玩语音小游戏，或者把一个问题交给指定的大模型。
 
-本仓库是独立的社区集成项目。它在 Mac 上运行 FastAPI Gateway 和可选的小智 MCP 桥接，不包含设备固件。按照下文接入原厂 AI Agent 的 MCP 功能时，无需为本项目刷机。
+本仓库是独立的开源社区集成项目（MIT 许可），包含三部分能力：
+1. **Mac Gateway 与小智 MCP 桥接**（[gateway/](gateway/)）：在任意 Mac 上运行，通过原厂 AI Agent 的 MCP 功能即可控制 Mac（无需刷机）；
+2. **桌面精灵联动与本地 BLE 实体控制**（`/pet/`）：共享养成面板，并支持在原厂 Dance 模式下通过 macOS 原生蓝牙低功耗控制舵机、表情与 RGB 灯光；
+3. **可选的自定义本体唤醒词工具**（[firmware-wakeword/](firmware-wakeword/)）：针对只想要把默认 “Hi, StackChan” 改成任意中文唤醒词（如“你好吉米”）的 Mac 用户，提供一键编译与烧录脚本及真机稳定性补丁。
 
 - [功能与语音示例](#功能与语音示例)
 - [快速开始](#快速开始)
 - [连接原厂-stackchan](#连接原厂-stackchan)
+- [自定义本体唤醒词](#2-自定义本体唤醒词)
+- [桌面精灵与本地-ble-实体控制](#桌面精灵与本地-ble-实体控制)
 - [模型配置](#模型配置)
 - [授权与数据处理](#授权与数据处理)
 - [接口与开发](#接口与开发)
@@ -29,7 +34,7 @@
 | 小游戏与角色 | “来玩猜数字。”“开始冒险故事。”“切换成侦探。” | 支持猜数字、分支冒险、掷骰子、谜语等。角色设置会影响 Gateway 的带工具对话，原厂 AI Agent 的持续表现取决于其上下文。 |
 | 指定模型问答 | “请用 Gemini 回答，为什么天空是蓝色的？” | 先配置服务商并启用 `ask_model`。这次问题会交给指定模型，原厂语音链路继续处理唤醒、识别和播报。 |
 
-摄像头互动、触摸事件、主动操控舵机和通过机器人扬声器主动播报没有接入本项目。HTTP 对话返回的表情和动作字段需要调用客户端自行解释和执行。
+摄像头互动、触摸事件和通过机器人扬声器主动播报暂未接入本项目；舵机/表情/RGB 实体控制可通过下文的「本地 BLE 实体控制（Dance 模式）」实现。HTTP 对话返回的表情和动作字段需要调用客户端自行解释和执行。
 
 ### 语音点歌
 
@@ -82,11 +87,34 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8765
 
 通过 Gateway Token 可读取连接诊断。当连接中断时，面板显示故障类别和预计重试时间。超过 50 秒未收到状态更新时，面板显示状态过期。「已响应的工具列表」表示桥接向小智发出了该次列表响应。心跳和列表响应都无法确认实体设备是否在线。
 
-## 机器人昵称
+## 机器人昵称与自定义本体唤醒词
+
+### 1. 修改对话自称（无需刷机）
 
 在 `gateway/.env` 中设置 `STACKCHAN_ROBOT_NAME=Jim`，重启网关与小智桥接后刷新页面。昵称用于网关对话、面板、游戏和提醒。支持 1 到 24 个字符，可使用中英文、数字、空格、连字符、下划线和间隔号，至少含一个字母或数字。未设置或格式不正确时使用 Jammy。
 
-原厂语音自称需在手机 StackChan World 的「AI 智能体」中单独修改名称，保存后重启机器人。此设置不改变唤醒词。详见 [M5Stack 设置说明](https://docs.m5stack.com/zh_CN/StackChan)。
+原厂语音自称需在手机 StackChan World 的「AI 智能体」中单独修改名称，保存后重启机器人。**此设置不改变离线唤醒词**（仍为 “Hi, StackChan”）。详见 [M5Stack 设置说明](https://docs.m5stack.com/zh_CN/StackChan)。
+
+### 2. 自定义本体唤醒词
+
+如果想把离线唤醒词从 “Hi, StackChan” 改成任意中文名字（例如 **“你好吉米”**），可使用本仓库提供的 macOS 一键编译与烧录工具 [firmware-wakeword/](firmware-wakeword/)：
+
+```bash
+cd firmware-wakeword
+chmod +x build_and_flash.sh
+./build_and_flash.sh --pinyin "ni hao ji mi" --display "你好吉米"
+```
+
+脚本会在任意 Mac（Apple Silicon / Intel）上自动安装 ESP-IDF v6.1.1（跳过 macOS 非必需的 `esp-clangd`）、拉取官方开源固件 [m5stack/StackChan](https://github.com/m5stack/StackChan)、应用真机验证的 MultiNet5 内存/VAD/IMU 稳定性补丁、编译并保留 `nvs` 分区（不清除原有 Wi-Fi 与小智绑定）直接烧录。
+
+- 完整参数、下载模式步骤、StackChan World AVATAR 兼容性说明及 M5Burner 一键刷回出厂固件方法，请见 [firmware-wakeword/README.md](firmware-wakeword/README.md)。
+
+## 桌面精灵与本地 BLE 实体控制
+
+Gateway 内置了同源桌面精灵页面（`/pet/`）与可选的 macOS 原生蓝牙低功耗（CoreBluetooth）控制：
+
+- **共享桌面精灵**：在 Mac 本机打开 `http://127.0.0.1:8765/pet/`（或同局域网手机使用页面生成的独立配对密钥访问），并可在工具开关中启用 `play_pet_status`、`play_pet_interact`、`play_pet_focus`，让机器人语音联动喂食、摸头、改名与专注计时。
+- **原厂 Dance 模式 BLE 实体控制（免刷机）**：在 `gateway/` 目录运行 `sh stackchan_gateway/native/build-ble.sh` 构建本地蓝牙助手，在机器人上进入原厂 Dance 模式后，即可在 `/pet/` 页面授权 30 分钟本地蓝牙控制小角度转向、点头、表情与 RGB 灯光。详见 [gateway/README.md](gateway/README.md)。
 
 ## 模型配置
 
@@ -191,4 +219,4 @@ python -m pytest -q
 
 本项目与 M5Stack、小智及文中提到的服务商无隶属、赞助或官方支持关系。相关名称和商标归各自权利人。使用第三方服务或依赖须遵守其各自的服务条款、隐私政策和许可。
 
-本仓库目前未声明单独的开源许可证。公示源码和本免责声明均不授予额外的使用、修改或分发权利。具体权利范围以适用法律、平台条款及权利人授权为准。参考 [GitHub 的仓库许可说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)。
+本仓库采用 **MIT License** 开源，完整条款见 [LICENSE](LICENSE)。`firmware-wakeword/` 中的补丁基于 [m5stack/StackChan](https://github.com/m5stack/StackChan)（MIT）与 [xiaozhi-esp32](https://github.com/78/xiaozhi-esp32)（MIT）开源项目制作。

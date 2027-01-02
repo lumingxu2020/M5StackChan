@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from time import monotonic
 from typing import Any, Awaitable, Callable, Mapping
 
-from . import effects, mac as mac_helpers, model_qa, play, song_request, tool_access
+from . import effects, mac as mac_helpers, model_qa, pet, play, song_request, tool_access
 from .config import robot_name
 
 
@@ -710,6 +710,21 @@ async def _tool_pomodoro(args: Mapping[str, str]) -> dict[str, Any]:
 def _register_all() -> None:
     if _REGISTRY:
         return
+    async def pet_status(args):
+        return pet.summary(await asyncio.to_thread(pet.update))
+    async def pet_interact(args):
+        return pet.summary(await asyncio.to_thread(pet.update,args["action"],name=args["name"]))
+    async def pet_focus(args):
+        return pet.summary(await asyncio.to_thread(pet.update,"focus-"+args["action"],minutes=args["minutes"]))
+    register(ToolSpec("play_pet_status", "查询桌面精灵真实共享状态、名字、经验及专注进度。", "playful", {}, pet_status))
+    register(ToolSpec("play_pet_interact", "仅在用户明确要求喂食、摸头、休息或给桌面精灵改名时调用，实际更新共享养成存档。", "playful", {
+        "action":{"type":"string","required":True,"enum":["feed","pet","rest","rename"],"description":"feed 喂食，pet 摸头，rest 休息，rename 改名"},
+        "name":{"type":"string","description":"改名时提供新名字，其他操作不填"}
+    }, pet_interact))
+    register(ToolSpec("play_pet_focus", "仅在用户明确要求开始、暂停或结束桌面精灵专注时调用；开始可选1/5/25分钟，不填继续现有计时。与网页同步，奖励只发一次。", "playful", {
+        "action":{"type":"string","required":True,"enum":["start","pause","stop"],"description":"start开始或继续，pause暂停，stop结束"},
+        "minutes":{"type":"integer","description":"开始时可选 1、5、25 分钟"}
+    }, pet_focus))
     async def ask_model(args: Mapping[str, str]) -> dict[str, Any]:
         return await model_qa.ask(args["provider"].lower(), args["question"])
 

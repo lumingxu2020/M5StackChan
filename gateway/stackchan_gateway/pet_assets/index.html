@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f4f0e8"><title>慕斯桌面精灵 · 你的电子伙伴</title><link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand"><div class="brand-icon">◉</div><div><h1>慕斯桌面精灵</h1><span>MOUSSE COMPANION · 01</span></div></div><div class="head-actions"><span class="local-pill" id="connection"><i></i> 未连接</span><button id="rename" class="small-btn">改名</button><button id="settings" class="small-btn" aria-label="设置">⚙</button></div></header>
+<main>
+<section class="hero card">
+<div class="hero-top"><div><span class="kicker">MY LITTLE WORLD</span><h2><span id="petName">慕斯</span><span class="level" id="level">Lv. 1</span></h2></div><div class="time-pod"><span id="roomTime">上午</span><b id="clock">00:00</b></div></div>
+<div class="room" id="room"><div class="window"><span></span><span></span><i></i></div><div class="plant"><i></i><i></i><i></i><b></b></div><div class="shelf"><i></i><i></i><i></i></div><div class="floor"></div><div class="dust dust1">✧</div><div class="dust dust2">✦</div>
+<button class="robot-holder" id="robot" aria-label="抚摸机器人"><div class="shadow"></div><div class="robot"><div class="antenna"><i></i></div><div class="ear ear-left"></div><div class="ear ear-right"></div><div class="shell"><div class="screen"><div class="scanline"></div><div class="face" id="face" data-emotion="happy"><i class="eye left"></i><i class="eye right"></i><i class="mouth"></i><span class="cheek left"></span><span class="cheek right"></span></div><span class="screen-label">M O U S S E</span></div><div class="speaker"><i></i><i></i><i></i><i></i><i></i></div></div><div class="neck"></div><div class="base"><i></i><b></b></div></div></button>
+<div class="float-heart" id="floatHeart">♥</div><div class="room-label"><i></i><span id="moodLabel">开心 · 等你互动</span></div></div>
+<div class="speech"><span class="speech-dot"></span><p id="speech">你好呀！今天也一起开心地成长吧。</p><button id="speak" class="speak" aria-label="朗读回复">♪</button></div>
+<div class="actions"><button data-action="feed"><span class="action-icon feed">🍓</span><b>喂食</b><small>＋饱腹</small></button><button data-action="pet"><span class="action-icon pet">♥</span><b>摸摸头</b><small>＋亲密</small></button><button data-action="rest"><span class="action-icon rest">☾</span><b>休息</b><small>＋精力</small></button><button id="play"><span class="action-icon play">✦</span><b>小游戏</b><small>赢取经验</small></button></div>
+</section>
+<aside class="sidebar">
+<section class="card status"><div class="section-head"><div><span class="kicker">COMPANION STATUS</span><h3>今日状态</h3></div><span class="xp" id="coins">0 XP</span></div>
+<div class="stat"><span><i class="dot c1"></i>饱腹</span><b id="hungerText">85</b><div class="meter"><i id="hungerBar" class="c1"></i></div></div>
+<div class="stat"><span><i class="dot c2"></i>心情</span><b id="joyText">80</b><div class="meter"><i id="joyBar" class="c2"></i></div></div>
+<div class="stat"><span><i class="dot c3"></i>精力</span><b id="energyText">90</b><div class="meter"><i id="energyBar" class="c3"></i></div></div>
+<div class="stat"><span><i class="dot c4"></i>亲密</span><b id="bondText">28</b><div class="meter"><i id="bondBar" class="c4"></i></div></div>
+<div class="level-row"><span>成长进度</span><b id="xpProgress">0 / 100 XP</b></div><div class="xp-meter"><i id="xpBar"></i></div>
+</section>
+<section class="card focus"><div class="section-head"><div><span class="kicker">TOGETHER</span><h3>陪伴专注</h3></div><span class="focus-icon">◷</span></div><p class="muted">你认真工作，精灵陪你打卡。完成计时获得经验。</p><div class="timer" id="timer">25:00</div><div class="timer-options"><button data-min="1">1 分钟</button><button data-min="5">5 分钟</button><button data-min="25" class="selected">25 分钟</button></div><div class="focus-actions"><button class="primary" id="startTimer">开始专注</button><button class="secondary" id="stopTimer">重置</button></div><p class="mini-note" id="focusState">今日完成：0 次</p></section>
+<section class="card dialogue"><div class="section-head"><div><span class="kicker">SAY HELLO</span><h3>聊一聊</h3></div></div><p class="muted">本地规则回复，不调用大模型或上传消息。</p><form id="chatForm"><input id="chatInput" placeholder="今天心情怎么样？" maxlength="100" autocomplete="off"><button class="primary" aria-label="发送">发送</button></form><div class="chips"><button data-ask="讲个笑话">笑话</button><button data-ask="我累了">我累了</button><button data-ask="今天任务">今日任务</button></div></section>
+</aside>
+</main>
+<section class="bridge card"><div><span class="kicker">M5STACKCHAN / SHARED COMPANION</span><h3>实体机器人联动</h3><p>网页与小智语音工具使用 Mac mini 同一份养成存档。下方控制台使用原厂 Dance 模式的本地蓝牙接口；语音与物理遥控暂需分模式使用。</p></div><div class="bridge-actions"><button id="showPayload" class="secondary">配对 / 连接</button><button id="download" class="primary">刷新共享状态</button></div></section>
+<section class="card robot-console" id="robotConsole">
+<div class="section-head"><div><span class="kicker">STACKCHAN / LOCAL BLE</span><h3>实体机器人控制中心</h3></div><span class="local-pill" id="robotStatus">未授权</span></div>
+<p class="muted">在机器人主屏幕进入 Dance（跳舞），让机器人靠近 Mac mini，并确认周围无障碍物。不刷固件、不持续旋转。退出 Dance 即可恢复小智语音模式。</p>
+<div class="robot-setup" id="robotSetup">
+<button class="secondary" id="robotScan">① 搜索蓝牙机器人</button><select id="robotSelect" aria-label="选择自己的机器人"><option value="">请先搜索</option></select>
+<label class="robot-confirm"><input type="checkbox" id="robotConfirm"> 我已确认是自己的机器人，周围没有障碍物</label>
+<button class="primary" id="robotArm" disabled>② 验证并授权 30 分钟</button>
+</div>
+<div id="robotRemote" class="robot-setup" hidden><label for="robotKey">手机控制密钥（独立于养成密钥）</label><input id="robotKey" type="password" autocomplete="off" placeholder="由 Mac mini 本机授权后提供"><button class="secondary" id="robotKeySet">使用密钥</button></div>
+<div id="robotLocalKey" class="robot-setup" hidden><button class="secondary" id="robotShowKey">显示手机控制密钥</button><input id="robotKeyOutput" readonly hidden aria-label="手机控制密钥"></div>
+<div class="robot-controls">
+<div><h4>动作 · 小角度</h4><div class="robot-pad">
+<button data-robot="up">↑<small>抬头</small></button><button data-robot="left">←<small>向左</small></button><button data-robot="center">◎<small>回正</small></button><button data-robot="right">→<small>向右</small></button><button data-robot="down">↓<small>低头</small></button><button data-robot="nod">↕<small>点头</small></button></div></div>
+<div><h4>表情 · 原厂屏幕</h4><div class="robot-grid"><button data-robot="happy">😊 开心</button><button data-robot="sleepy">😴 困困</button><button data-robot="angry">😠 生气</button><button data-robot="neutral">◉ 默认</button></div><h4>灯光</h4><div class="robot-colors"><button data-robot="blue" style="--light:#1675aa">蓝</button><button data-robot="pink" style="--light:#ac2366">粉</button><button data-robot="green" style="--light:#239755">绿</button><button data-robot="warm" style="--light:#a67323">暖</button><button data-robot="off" style="--light:#9b9b9b">关闭</button></div></div>
+<div><h4>小剧场</h4><button data-robot="dance" class="primary robot-dance">♪ 摇头光影舞</button><p class="mini-note">约 4 秒的编排，无连续转动。主动语音播报暂未接入。</p><button id="robotDisarm" class="secondary robot-stop">停止后续动作 / 解除授权</button><p class="mini-note">已发出的有限角度指令不等于立即机械急停。</p></div>
+</div><p id="robotResult" role="status" class="robot-result">先在 Mac mini 本机搜索设备。每次写入需获得蓝牙确认；实际动作请肉眼确认。</p>
+</section>
+<footer><span>联动版 v0.3 · Mac mini 共享存档 · 局域网使用</span><span>♡ 让每一次工作都有陪伴</span></footer>
+</div>
+<dialog id="modal"><div id="modalBody"></div></dialog><div id="toast" role="status" aria-live="polite"></div>
+<script src="assets/app.js"></script>
+</body></html>

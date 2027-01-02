@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.mousse.stackchan.ble</string>
+<key>CFBundleName</key><string>StackChan BLE</string>
+<key>CFBundleExecutable</key><string>StackChanBLE</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Connect to your selected StackChan robot locally for gestures, expressions, and lighting.</string>
+<key>NSBluetoothPeripheralUsageDescription</key><string>Connect to your selected StackChan robot locally.</string>
+</dict></plist>

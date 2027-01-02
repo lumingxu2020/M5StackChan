@@ -94,7 +94,7 @@ for spec in tools.autonomous_tools(
         name=spec.name,
         description=spec.description,
         annotations=ToolAnnotations(
-            readOnlyHint=spec.category != "control",
+            readOnlyHint=spec.category != "control" and spec.name not in {"play_pet_interact", "play_pet_focus"},
             destructiveHint=spec.category == "control",
             idempotentHint=False,
             openWorldHint=spec.name == "computer_butler_weather",
